@@ -1,6 +1,7 @@
 # KDE Plasma 6 (Wayland) en versión reducida: nada de la suite completa de Kubuntu
 kde-plasma-desktop
-kdeplasma-addons            # incluye el efecto Cubo
+kwin-addons                  # efectos extra de KWin, incluido el Cubo
+plasma-widgets-addons
 sddm
 sddm-theme-breeze
 plasma-nm

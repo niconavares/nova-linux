@@ -15,6 +15,18 @@ log() { printf '\033[1;36m  -> %s\033[0m\n' "$*"; }
 # Lee una lista de paquetes ignorando comentarios y líneas vacías
 pkgs() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' "/tmp/build/packages/$1.list" | grep -v '^$' || true; }
 
+# Igual que pkgs, pero omite (y avisa de) los que no existen en los repos,
+# para que un nombre cambiado no tire abajo toda la construcción.
+available() {
+    local p missing=()
+    for p in $(pkgs "$1"); do
+        if apt-cache show "$p" >/dev/null 2>&1; then echo "$p"; else missing+=("$p"); fi
+    done
+    if ((${#missing[@]})); then
+        printf '\033[1;33m  !! No existen en los repos, se omiten: %s\033[0m\n' "${missing[*]}" >&2
+    fi
+}
+
 phase_install() {
     # Que dpkg no intente arrancar servicios dentro del chroot
     printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
@@ -42,8 +54,10 @@ EOF
 
     if [[ $KERNEL_PACKAGE == linux-xanmod* ]]; then
         log "Repositorio XanMod (kernel moderno)"
-        curl -fsSL https://dl.xanmod.org/archive.key |
-            gpg --dearmor --yes -o /etc/apt/keyrings/xanmod-archive-keyring.gpg
+        # Clave incluida en el repo (keys/): dl.xanmod.org redirige a gitlab.com,
+        # que bloquea las IPs de GitHub Actions.
+        # Huella: D38D 7D1D A134 9567 ADED 882D 86F7 D09E E734 E623
+        install -m 0644 /tmp/build/keys/xanmod-archive-keyring.gpg /etc/apt/keyrings/
         echo "deb [signed-by=/etc/apt/keyrings/xanmod-archive-keyring.gpg] http://deb.xanmod.org $UBUNTU_CODENAME main" \
             >/etc/apt/sources.list.d/xanmod-release.list
     fi
@@ -73,16 +87,16 @@ EOF
 
     log "Kernel: $KERNEL_PACKAGE"
     # shellcheck disable=SC2046
-    "${APT[@]}" install "$KERNEL_PACKAGE" $(pkgs base)
+    "${APT[@]}" install "$KERNEL_PACKAGE" $(available base)
 
     log "Escritorio y aplicaciones"
     # shellcheck disable=SC2046
-    "${APT[@]}" install $(pkgs desktop)
+    "${APT[@]}" install $(available desktop)
 
     if [[ $ENABLE_I386 == "true" ]]; then
         log "Mesa de 32 bits (Steam / Proton)"
         # shellcheck disable=SC2046
-        "${APT[@]}" install $(pkgs i386)
+        "${APT[@]}" install $(available i386)
     fi
 
     # Asegura que todo Mesa viene del PPA (versión más nueva)
@@ -123,6 +137,7 @@ EOF
     echo "$DISTRO_ID" >/etc/hostname
     printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$DISTRO_ID" >/etc/hosts
 
+    install -d /etc/default/grub.d /etc/X11
     cat >/etc/default/grub.d/90-"$DISTRO_ID".cfg <<EOF
 GRUB_DISTRIBUTOR="$DISTRO_NAME"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
@@ -136,7 +151,10 @@ EOF
     log "Pantalla de arranque (Plymouth)"
     local theme=/usr/share/plymouth/themes/$DISTRO_ID
     install -d "$theme"
-    cp -n /usr/share/plymouth/themes/spinner/* "$theme/"   # watermark.png propio ya está
+    local f
+    for f in /usr/share/plymouth/themes/spinner/*; do   # sin pisar nuestro watermark.png
+        [[ -e "$theme/$(basename "$f")" ]] || cp -r "$f" "$theme/"
+    done
     sed -e "s|themes/spinner|themes/$DISTRO_ID|g" -e "s|^Name=.*|Name=$DISTRO_NAME|" \
         /usr/share/plymouth/themes/spinner/spinner.plymouth >"$theme/$DISTRO_ID.plymouth"
     rm -f "$theme/spinner.plymouth"

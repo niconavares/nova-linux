@@ -143,7 +143,7 @@ build_chroot() {
 
     rm -rf "$CHROOT/tmp/build"
     mkdir -p "$CHROOT/tmp/build"
-    cp -r "$ROOT_DIR/config/distro.conf" "$ROOT_DIR/packages" \
+    cp -r "$ROOT_DIR/config/distro.conf" "$ROOT_DIR/packages" "$ROOT_DIR/keys" \
         "$ROOT_DIR/scripts/chroot-setup.sh" "$CHROOT/tmp/build/"
 
     log "Instalando paquetes (kernel, Mesa, Plasma, apps)"
