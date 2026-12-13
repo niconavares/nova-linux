@@ -55,6 +55,25 @@ valores de `distro.conf`, y `__DISTRO_ID__` en un nombre de fichero se cambia po
 ¿Quieres Mesa de git (lo más nuevo, menos estable)? Cambia `MESA_PPA` a
 `ppa:oibaf/graphics-drivers`.
 
+## Atajo: convertir un Kubuntu 26.04 ya instalado
+
+Si solo quieres tenerla en tu PC, sin construir la ISO:
+
+1. Instala **Kubuntu 26.04** normalmente.
+2. Abre Konsole y ejecuta:
+   ```bash
+   sudo apt install -y git
+   git clone https://github.com/niconavares/nova-linux.git
+   cd nova-linux
+   sudo bash convertir.sh
+   ```
+3. Reinicia. Con Secure Boot activo el kernel XanMod no arranca: desactívalo en la BIOS.
+
+El script avisa antes de tocar nada; sustituye tus paneles por la barra superior y el dock
+y quita los snaps (conserva tu perfil de Firefox).
+
+Vista previa animada de cómo queda: [`docs/preview.html`](docs/preview.html) (ábrelo en el navegador).
+
 ## Construir la ISO
 
 Hace falta Linux. Tres opciones:

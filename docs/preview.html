@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nova Linux — vista previa del escritorio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --accent: #8b5cf6;
+    --accent2: #22d3ee;
+    --glass: rgba(20, 18, 34, .55);
+    --glass-strong: rgba(24, 22, 40, .78);
+    --line: rgba(255,255,255,.10);
+    --text: #f1eefe;
+    --muted: #a7a2c3;
+    --win: #1e1d2b;
+    --win-head: #262536;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden;
+    font-family: Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: var(--text); }
+
+  /* Escenario fijo 1600x900 que se escala a la ventana */
+  #viewport { position: fixed; inset: 0; }
+  #stage { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; overflow: hidden;
+    transform-origin: center; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.6); background: #06060c; }
+
+  /* ── Cubo de escritorios ───────────────────────────── */
+  #cube-wrap { position: absolute; inset: 0; perspective: 2600px; }
+  #cube { position: absolute; inset: 0; transform-style: preserve-3d;
+    transform: translateZ(-800px) rotateY(0deg);
+    transition: transform 1.6s cubic-bezier(.65,0,.35,1); }
+  #cube.zoom { transform: translateZ(-1700px) rotateY(0deg); transition-duration: .7s; }
+  #cube.turn { transform: translateZ(-1700px) rotateY(-90deg); }
+  #cube.land { transform: translateZ(-800px) rotateY(-90deg); transition-duration: .7s; }
+  #cube.reset { transition: none; }
+  .face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
+  #faceA { transform: translateZ(800px); }
+  #faceB { transform: rotateY(90deg) translateZ(800px); }
+  .wallpaper { position: absolute; inset: 0; }
+  .wallpaper svg { width: 100%; height: 100%; display: block; }
+
+  /* ── Barra superior ───────────────────────────────── */
+  #topbar { position: absolute; top: 0; left: 0; right: 0; height: 34px; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    background: var(--glass); backdrop-filter: blur(22px) saturate(140%);
+    border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  #topbar .logo { width: 22px; height: 22px; }
+  #clock { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 600; letter-spacing: .2px; }
+  .tray { display: flex; gap: 14px; align-items: center; opacity: .92; }
+  .tray svg { width: 16px; height: 16px; }
+
+  /* ── Dock flotante ────────────────────────────────── */
+  #dock { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
+    display: flex; gap: 10px; padding: 9px 12px; border-radius: 22px;
+    background: var(--glass); backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,.45);
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; }
+  #dock.hidden { transform: translateX(-50%) translateY(110px); }
+  .app { width: 54px; height: 54px; border-radius: 15px; position: relative; display: grid; place-items: center;
+    transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .app svg { width: 30px; height: 30px; }
+  .app.pop { transform: translateY(-10px) scale(1.18); }
+  .app::after { content: ""; position: absolute; bottom: -6px; left: 50%; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--text); transform: translateX(-50%) scale(0); transition: transform .3s; }
+  .app.running::after { transform: translateX(-50%) scale(1); }
+  .a-web  { background: linear-gradient(135deg,#f97316,#db2777); }
+  .a-files{ background: linear-gradient(135deg,#38bdf8,#6366f1); }
+  .a-term { background: linear-gradient(135deg,#334155,#0f172a); border: 1px solid rgba(255,255,255,.12); }
+  .a-store{ background: linear-gradient(135deg,#a78bfa,#7c3aed); }
+  .a-game { background: linear-gradient(135deg,#22c55e,#0e7490); }
+  .a-set  { background: linear-gradient(135deg,#94a3b8,#475569); }
+  .sep { width: 1px; background: var(--line); margin: 6px 2px; }
+
+  /* ── Ventanas (Breeze oscuro) ─────────────────────── */
+  .win { position: absolute; background: var(--win); border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.09);
+    box-shadow: 0 28px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.3);
+    transform-origin: center; opacity: 0; transform: scale(.86);
+    transition: transform .45s cubic-bezier(.2,.9,.25,1.15), opacity .3s, left .6s cubic-bezier(.3,.8,.2,1), top .6s cubic-bezier(.3,.8,.2,1), filter .4s; }
+  .win.open { opacity: 1; transform: scale(1); }
+  .win.inactive { filter: brightness(.82); }
+  .titlebar { height: 38px; background: var(--win-head); display: flex; align-items: center; padding: 0 12px; gap: 10px;
+    font-size: 13px; color: var(--muted); }
+  .titlebar .t { flex: 1; text-align: center; color: var(--text); font-weight: 500; }
+  .titlebar .btns { display: flex; gap: 8px; }
+  .titlebar .btns i { width: 14px; height: 14px; border-radius: 50%; background: #4b4a5e; display: block; }
+  .titlebar .btns i:last-child { background: #e5484d; }
+
+  /* Archivos */
+  #files { left: 170px; top: 110px; width: 760px; height: 470px; }
+  .files-body { display: flex; height: calc(100% - 38px); }
+  .side { width: 180px; padding: 14px 10px; background: rgba(255,255,255,.02); border-right: 1px solid var(--line); font-size: 13px; }
+  .side div { padding: 7px 10px; border-radius: 8px; color: var(--muted); }
+  .side div.on { background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+  .grid { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; padding: 22px; align-content: start; font-size: 12.5px; }
+  .grid div { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); }
+  .folder { width: 64px; height: 50px; border-radius: 8px; background: linear-gradient(180deg,#60a5fa,#3b82f6); position: relative; }
+  .folder::before { content:""; position:absolute; top:-7px; left:0; width:26px; height:10px; border-radius:4px 4px 0 0; background:#60a5fa; }
+
+  /* Terminal */
+  #term { left: 760px; top: 250px; width: 680px; height: 400px; }
+  .term-body { padding: 18px 20px; font: 14px/1.55 "JetBrains Mono", "Cascadia Code", Consolas, monospace; color: #d9d6f0;
+    background: rgba(14,13,24,.92); height: calc(100% - 38px); }
+  .term-body .p { color: var(--accent2); }
+  .ff { display: flex; gap: 28px; margin-top: 10px; }
+  .ff .art { color: var(--accent); font-weight: 700; line-height: 1.25; white-space: pre; }
+  .ff .k { color: var(--accent); font-weight: 600; }
+  .ff .info div { opacity: 0; transform: translateX(-6px); transition: all .25s; white-space: nowrap; }
+  .ff .info div.show { opacity: 1; transform: none; }
+  .swatch { display: inline-block; width: 18px; height: 12px; margin-right: 3px; border-radius: 2px; }
+  .cursor { display: inline-block; width: 8px; height: 16px; background: #d9d6f0; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Juegos (escritorio 2) */
+  #games { left: 300px; top: 120px; width: 1000px; height: 560px; opacity: 1; transform: none; }
+  .games-body { padding: 26px; display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; }
+  .cover { height: 220px; border-radius: 12px; position: relative; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .cover span { position: absolute; left: 12px; bottom: 10px; font-weight: 700; font-size: 15px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .games-foot { padding: 0 26px; color: var(--muted); font-size: 13px; display: flex; gap: 20px; }
+  .games-foot b { color: var(--text); }
+
+  /* ── Efecto: ventana gelatinosa ───────────────────── */
+  .wobble { animation: wobble 1.3s cubic-bezier(.3,.7,.3,1); }
+  @keyframes wobble {
+    0%   { transform: scale(1) skew(0deg,0deg); }
+    15%  { transform: scale(1.01) skew(-5deg, 1.5deg); }
+    35%  { transform: scale(1) skew(4deg,-1.2deg); }
+    55%  { transform: skew(-2.4deg,.6deg); }
+    75%  { transform: skew(1.2deg,-.3deg); }
+    100% { transform: skew(0,0); }
+  }
+
+  /* ── Efecto: lámpara mágica ───────────────────────── */
+  .lamp { animation: lamp .75s cubic-bezier(.55,0,.75,.4) forwards; transform-origin: 62% 100%; }
+  @keyframes lamp {
+    0%   { transform: none; opacity: 1; clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+    45%  { transform: translateY(120px) scaleY(.75); clip-path: polygon(0 0,100% 0,72% 100%,52% 100%); opacity: 1; }
+    100% { transform: translate(-30px, 420px) scale(.04,.05); clip-path: polygon(40% 0,60% 0,60% 100%,40% 100%); opacity: .2; }
+  }
+
+  /* ── Vista general (tecla Super) ──────────────────── */
+  #overview { position: absolute; inset: 0; z-index: 9; pointer-events: none;
+    background: rgba(8,7,16,.0); backdrop-filter: blur(0px); transition: all .45s; }
+  #overview.on { background: rgba(8,7,16,.45); backdrop-filter: blur(18px) saturate(130%); }
+  .ov-search { position: absolute; top: 70px; left: 50%; width: 520px; height: 44px; transform: translate(-50%, -12px);
+    border-radius: 22px; background: var(--glass-strong); border: 1px solid var(--line); display: flex; align-items: center;
+    padding: 0 18px; gap: 10px; color: var(--muted); font-size: 15px; opacity: 0; transition: all .45s .05s; }
+  #overview.on .ov-search { opacity: 1; transform: translate(-50%, 0); }
+  .ov-desks { position: absolute; top: 140px; left: 50%; transform: translateX(-50%) translateY(-10px); display: flex; gap: 16px; opacity: 0; transition: all .45s .08s; }
+  #overview.on .ov-desks { opacity: 1; transform: translateX(-50%); }
+  .ov-desks div { width: 150px; height: 84px; border-radius: 10px; border: 2px solid transparent; overflow: hidden;
+    background: linear-gradient(135deg, #1b1430, #3b2a74); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .ov-desks div.on { border-color: var(--accent); }
+  .ov-typed { color: var(--text); }
+  .win.ov { z-index: 45 !important; box-shadow: 0 0 0 3px transparent, 0 20px 50px rgba(0,0,0,.5); }
+  #files.ov { left: 230px !important; top: 300px !important; transform: scale(.62); }
+  #term.ov  { left: 760px !important; top: 300px !important; transform: scale(.62); }
+  .win.ov.hl { box-shadow: 0 0 0 4px var(--accent), 0 20px 50px rgba(0,0,0,.5); }
+
+  /* ── Arranque ─────────────────────────────────────── */
+  #boot { position: absolute; inset: 0; background: #07060e; z-index: 100; display: grid; place-items: center; transition: opacity .9s; }
+  #boot .logo { width: 120px; height: 120px; animation: breathe 1.6s ease-in-out infinite; }
+  #boot .spin { position: absolute; bottom: 210px; width: 26px; height: 26px; border: 3px solid rgba(255,255,255,.15);
+    border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes breathe { 50% { transform: scale(1.06); filter: drop-shadow(0 0 24px rgba(139,92,246,.7)); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #boot.gone { opacity: 0; pointer-events: none; }
+
+  /* ── Subtítulo + controles ────────────────────────── */
+  #caption { position: absolute; left: 28px; bottom: 28px; z-index: 120; padding: 10px 16px; border-radius: 12px;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(10px); border: 1px solid var(--line);
+    font-size: 15px; max-width: 420px; transition: opacity .3s, transform .3s; }
+  #caption small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  #caption.fade { opacity: 0; transform: translateY(6px); }
+  #badge { position: absolute; right: 22px; bottom: 26px; z-index: 120; font-size: 11.5px; color: var(--muted);
+    background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 8px; }
+  #controls { position: fixed; top: 12px; right: 14px; z-index: 200; display: flex; gap: 8px; }
+  #controls button { font: inherit; font-size: 13px; color: var(--text); background: rgba(255,255,255,.08);
+    border: 1px solid var(--line); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  #controls button:hover { background: rgba(255,255,255,.16); }
+  #pointer { position: absolute; width: 22px; height: 22px; z-index: 110; pointer-events: none;
+    transition: left .7s cubic-bezier(.4,0,.2,1), top .7s cubic-bezier(.4,0,.2,1); left: 800px; top: 450px; }
+</style>
+</head>
+<body>
+<div id="controls"><button id="replay">↻ Repetir</button></div>
+<div id="viewport">
+<div id="stage">
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+      <symbol id="logo" viewBox="0 0 256 256">
+        <circle cx="128" cy="128" r="120" fill="url(#lg)"/>
+        <ellipse cx="128" cy="128" rx="106" ry="36" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="6" transform="rotate(-25 128 128)"/>
+        <path d="M128 42 C134 104 152 122 214 128 C152 134 134 152 128 214 C122 152 104 134 42 128 C104 122 122 104 128 42 Z" fill="#fff"/>
+      </symbol>
+      <symbol id="wall" viewBox="0 0 3840 2160">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06060c"/><stop offset="1" stop-color="#0e0b1c"/></linearGradient>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="230"/></filter>
+          <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></radialGradient>
+        </defs>
+        <rect width="3840" height="2160" fill="url(#bg)"/>
+        <g filter="url(#glow)">
+          <ellipse cx="1250" cy="1450" rx="980" ry="520" fill="#8b5cf6" opacity=".85" transform="rotate(-18 1250 1450)"/>
+          <ellipse cx="2700" cy="720" rx="760" ry="400" fill="#22d3ee" opacity=".45" transform="rotate(14 2700 720)"/>
+          <ellipse cx="2350" cy="1720" rx="640" ry="300" fill="#ec4899" opacity=".4" transform="rotate(-6 2350 1720)"/>
+        </g>
+        <g fill="none" stroke="#fff" transform="rotate(-12 1920 1080)">
+          <ellipse cx="1920" cy="1080" rx="1560" ry="540" stroke-opacity=".07" stroke-width="2"/>
+          <ellipse cx="1920" cy="1080" rx="1180" ry="400" stroke-opacity=".10" stroke-width="1.6"/>
+          <ellipse cx="1920" cy="1080" rx="820" ry="270" stroke-opacity=".06" stroke-width="1.2"/>
+        </g>
+        <g fill="#fff"><circle cx="3190" cy="905" r="9" opacity=".9"/><circle cx="760" cy="1215" r="6" opacity=".7"/><circle cx="420" cy="310" r="2.2" opacity=".5"/><circle cx="1310" cy="220" r="1.6" opacity=".4"/><circle cx="3420" cy="260" r="2.4" opacity=".5"/><circle cx="2980" cy="1980" r="2.2" opacity=".4"/></g>
+        <rect width="3840" height="2160" fill="url(#vig)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Cubo con dos escritorios -->
+  <div id="cube-wrap"><div id="cube">
+    <div class="face" id="faceA">
+      <div class="wallpaper"><svg><use href="#wall"/></svg></div>
+      <div id="overview">
+        <div class="ov-search">🔍 <span class="ov-typed" id="ovtyped"></span><span style="opacity:.6" id="ovph">Buscar aplicaciones, archivos…</span></div>
+        <div class="ov-desks"><div class="on"></div><div></div><div></div><div></div></div>
+      </div>
+
+      <div class="win" id="files" style="z-index:10">
+        <div class="titlebar"><span>‹ ›</span><span class="t">Inicio — Archivos</span><span class="btns"><i></i><i></i><i></i></span></div>
+        <div class="files-body">
+          <div class="side"><div class="on">🏠 Inicio</div><div>🖥 Escritorio</div><div>📄 Documentos</div><div>⬇ Descargas</div><div>🎵 Música</div><div>🖼 Imágenes</div><div>🎬 Vídeos</div><div>🗑 Papelera</div></div>
+          <div class="grid">
+            <div><i class="folder"></i>Escritorio</div><div><i class="folder"></i>Documentos</div><div><i class="folder"></i>Descargas</div><div><i class="folder"></i>Imágenes</div><div><i class="folder"></i>Música</div>
+            <div><i class="folder"></i>Vídeos</div><div><i class="folder"></i>Juegos</div><div><i class="folder"></i>Proyectos</div><div><i class="folder"></i>Plantillas</div><div><i class="folder"></i>Público</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="win" id="term" style="z-index:11">
+        <div class="titlebar"><span>⌘</span><span class="t">usuario@nova: ~ — Terminal</span><span class="btns"><i></i><i></i><i></i></span></div>
+        <div class="term-body">
+          <div><span class="p">usuario@nova</span>:~$ <span id="typed"></span><span class="cursor" id="cur"></span></div>
+          <div class="ff" id="ff" style="display:none">
+            <div class="art">     ✦
+   ✦ ✦ ✦
+ ✦ ✦ ✦ ✦ ✦
+   ✦ ✦ ✦
+     ✦</div>
+            <div class="info">
+              <div><span class="k">usuario</span>@<span class="k">nova</span></div>
+              <div style="color:#5d5a78">────────────────────</div>
+              <div><span class="k">SO:</span> Nova Linux 26.12 x86_64</div>
+              <div><span class="k">Kernel:</span> 7.3.8-x64v3-xanmod1</div>
+              <div><span class="k">Escritorio:</span> KDE Plasma 6.6 (Wayland)</div>
+              <div><span class="k">GPU:</span> AMD Radeon · RADV</div>
+              <div><span class="k">Mesa:</span> 26.3 (kisak-mesa fresh)</div>
+              <div><span class="k">Tema:</span> Breeze oscuro · acento violeta</div>
+              <div><span class="swatch" style="background:#8b5cf6"></span><span class="swatch" style="background:#22d3ee"></span><span class="swatch" style="background:#ec4899"></span><span class="swatch" style="background:#22c55e"></span><span class="swatch" style="background:#f97316"></span><span class="swatch" style="background:#e5e7eb"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="face" id="faceB">
+      <div class="wallpaper" style="filter:hue-rotate(40deg)"><svg><use href="#wall"/></svg></div>
+      <div class="win open" id="games" style="z-index:10">
+        <div class="titlebar"><span>🎮</span><span class="t">Biblioteca de juegos</span><span class="btns"><i></i><i></i><i></i></span></div>
+        <div class="games-body">
+          <div class="cover" style="background:linear-gradient(160deg,#f43f5e,#7c3aed)"><span>Neon Drift</span></div>
+          <div class="cover" style="background:linear-gradient(160deg,#0ea5e9,#1e3a8a)"><span>Deep Orbit</span></div>
+          <div class="cover" style="background:linear-gradient(160deg,#84cc16,#14532d)"><span>Wildlands</span></div>
+          <div class="cover" style="background:linear-gradient(160deg,#f59e0b,#9a3412)"><span>Ember Keep</span></div>
+        </div>
+        <div class="games-foot"><span>Vulkan: <b>RADV</b></span><span>Proton: <b>listo</b></span><span>GameMode: <b>activo</b></span></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div id="topbar">
+    <svg class="logo"><use href="#logo"/></svg>
+    <span id="clock">sáb 13 dic &nbsp;12:30</span>
+    <div class="tray">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="#fff"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><rect x="4" y="9" width="11" height="6" fill="#fff" stroke="none"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+    </div>
+  </div>
+
+  <div id="dock">
+    <div class="app a-web" id="d-web"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+    <div class="app a-files" id="d-files"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+    <div class="app a-term" id="d-term"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 8l4 4-4 4M12 17h7"/></svg></div>
+    <div class="app a-store" id="d-store"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></div>
+    <div class="app a-game" id="d-game"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r="1" fill="#fff"/><circle cx="18" cy="13" r="1" fill="#fff"/></svg></div>
+    <div class="sep"></div>
+    <div class="app a-set" id="d-set"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></div>
+  </div>
+
+  <svg id="pointer" viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2L16 21l-3 1.4-3.5-6.9L4 20z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
+
+  <div id="boot"><svg class="logo"><use href="#logo"/></svg><div class="spin"></div></div>
+
+  <div id="caption" class="fade"><span id="cap-t"></span><small id="cap-s"></small></div>
+  <div id="badge">Maqueta ilustrativa · Nova Linux (nombre provisional)</div>
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const stage = $("#stage");
+function fit() {
+  const s = Math.min(innerWidth / 1640, innerHeight / 940);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+let runId = 0;
+const wait = ms => new Promise((res, rej) => { const id = runId; setTimeout(() => id === runId ? res() : rej("stop"), ms); });
+function caption(t, s) {
+  const c = $("#caption"); c.classList.add("fade");
+  setTimeout(() => { $("#cap-t").textContent = t; $("#cap-s").textContent = s || ""; c.classList.remove("fade"); }, 250);
+}
+function pointer(x, y) { const p = $("#pointer"); p.style.left = x + "px"; p.style.top = y + "px"; }
+function reset() {
+  for (const w of ["#files", "#term"]) { const e = $(w); e.className = "win"; e.style.left = ""; e.style.top = ""; }
+  for (const a of document.querySelectorAll(".app")) a.className = a.className.replace(/ ?(running|pop)/g, "");
+  $("#typed").textContent = ""; $("#ff").style.display = "none"; $("#cur").style.display = "";
+  document.querySelectorAll(".ff .info div").forEach(d => d.classList.remove("show"));
+  $("#overview").className = ""; $("#ovtyped").textContent = ""; $("#ovph").style.display = "";
+  const cube = $("#cube"); cube.className = "reset"; void cube.offsetWidth; cube.className = "";
+  $("#boot").className = ""; $("#dock").className = ""; $("#caption").classList.add("fade");
+  pointer(800, 450);
+}
+async function click(id) { const a = $(id); a.classList.add("pop"); await wait(260); a.classList.remove("pop"); a.classList.add("running"); }
+
+async function play() {
+  const my = ++runId; reset();
+  try {
+    await wait(1800);
+    $("#boot").classList.add("gone");
+    await wait(700);
+    caption("Barra superior fina y dock flotante", "La limpieza de GNOME con Plasma 6.6");
+    await wait(1600);
+
+    pointer(705, 855); await wait(800);
+    await click("#d-files");
+    $("#files").classList.add("open");
+    caption("Ventanas que aparecen con escala suave", "Efecto «Escala» de KWin");
+    await wait(1300);
+
+    pointer(770, 855); await wait(700);
+    await click("#d-term");
+    $("#files").classList.add("inactive");
+    $("#term").classList.add("open");
+    await wait(600);
+    const cmd = "fastfetch";
+    for (const ch of cmd) { $("#typed").textContent += ch; await wait(85); }
+    await wait(300);
+    $("#ff").style.display = "flex"; $("#cur").style.display = "none";
+    caption("Kernel XanMod 7.3 + Mesa 26.3", "Se actualizan solos cada día");
+    for (const d of document.querySelectorAll(".ff .info div")) { d.classList.add("show"); await wait(140); }
+    await wait(1700);
+
+    caption("Ventanas gelatinosas al moverlas", "Efecto «Ventanas temblorosas»");
+    pointer(560, 130); await wait(800);
+    $("#term").classList.add("inactive"); $("#files").classList.remove("inactive");
+    $("#files").style.zIndex = 12;
+    const f = $("#files");
+    f.classList.add("wobble"); f.style.left = "110px"; f.style.top = "170px"; pointer(500, 190);
+    await wait(1400); f.classList.remove("wobble");
+    await wait(500);
+
+    caption("Tecla Super: vista general con búsqueda", "También con la esquina superior izquierda");
+    $("#overview").classList.add("on");
+    $("#files").classList.add("ov"); $("#term").classList.add("ov");
+    await wait(900);
+    $("#ovph").style.display = "none";
+    for (const ch of "termi") { $("#ovtyped").textContent += ch; await wait(110); }
+    $("#term").classList.add("hl");
+    await wait(1200);
+    $("#overview").classList.remove("on");
+    $("#files").classList.remove("ov"); $("#term").classList.remove("ov", "hl");
+    $("#files").style.zIndex = 10; $("#term").classList.remove("inactive"); $("#files").classList.add("inactive");
+    $("#ovtyped").textContent = ""; $("#ovph").style.display = "";
+    await wait(900);
+
+    caption("Minimizar con lámpara mágica", "La ventana se «absorbe» hacia el dock");
+    pointer(1376, 262); await wait(900);
+    $("#files").classList.remove("inactive");
+    $("#files").classList.add("lamp");
+    await wait(1100);
+
+    caption("Cubo 3D entre escritorios", "Ctrl + Super + flechas");
+    $("#dock").classList.add("hidden");
+    const cube = $("#cube");
+    cube.className = "zoom"; await wait(700);
+    cube.className = "turn"; await wait(1650);
+    cube.className = "land"; await wait(800);
+    $("#dock").classList.remove("hidden");
+    $("#d-game").classList.add("running");
+    caption("Listo para jugar", "Vulkan, Proton y GameMode incluidos");
+    await wait(2600);
+
+    caption("Nova Linux", "Moderno como KDE, limpio como GNOME");
+    await wait(2600);
+    play();
+  } catch (e) { if (e !== "stop") throw e; }
+}
+$("#replay").onclick = play;
+play();
+</script>
+</body>
+</html>

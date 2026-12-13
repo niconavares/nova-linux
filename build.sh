@@ -13,6 +13,8 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=config/distro.conf
 source "$ROOT_DIR/config/distro.conf"
+# shellcheck source=scripts/overlay-lib.sh
+source "$ROOT_DIR/scripts/overlay-lib.sh"
 
 WORK="${WORK_DIR:-$ROOT_DIR/work}"
 CHROOT="$WORK/chroot"
@@ -21,11 +23,6 @@ ART="$WORK/branding"
 ISO_DIR="$WORK/iso"
 OUT="$ROOT_DIR/out"
 ISO_NAME="${DISTRO_ID}-${DISTRO_VERSION}-amd64.iso"
-
-# Origen APT del PPA de Mesa (para las actualizaciones automáticas)
-MESA_ORIGIN="LP-PPA-$(tr '/' '-' <<<"${MESA_PPA#ppa:}")"
-TZ_REGION="${LIVE_TIMEZONE%%/*}"
-TZ_ZONE="${LIVE_TIMEZONE#*/}"
 
 log() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31mError: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -40,23 +37,6 @@ install_host_deps() {
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
         debootstrap squashfs-tools xorriso grub-common grub-pc-bin \
         grub-efi-amd64-bin mtools dosfstools librsvg2-bin ca-certificates wget >/dev/null
-}
-
-# Sustituye @TOKENS@ en todos los ficheros de texto de un directorio
-subst_tokens() {
-    { grep -rlI '@[A-Z_]*@' "$1" || true; } | while IFS= read -r f; do
-        sed -i \
-            -e "s|@DISTRO_NAME@|${DISTRO_NAME}|g" \
-            -e "s|@DISTRO_ID@|${DISTRO_ID}|g" \
-            -e "s|@DISTRO_VERSION@|${DISTRO_VERSION}|g" \
-            -e "s|@UBUNTU_CODENAME@|${UBUNTU_CODENAME}|g" \
-            -e "s|@ACCENT_HEX@|${ACCENT_HEX}|g" \
-            -e "s|@ACCENT_RGB@|${ACCENT_RGB}|g" \
-            -e "s|@MESA_ORIGIN@|${MESA_ORIGIN}|g" \
-            -e "s|@TZ_REGION@|${TZ_REGION}|g" \
-            -e "s|@TZ_ZONE@|${TZ_ZONE}|g" \
-            "$f"
-    done
 }
 
 mount_chroot() {
@@ -99,42 +79,11 @@ bootstrap() {
     touch "$WORK/.bootstrapped"
 }
 
-# ── 2. Branding y overlay ────────────────────────────────────
-stage_overlay() {
-    log "Preparando branding y configuración"
-    rm -rf "$STAGE" "$ART"
-    cp -a "$ROOT_DIR/overlay" "$STAGE"
-    cp -a "$ROOT_DIR/branding" "$ART"
-
-    # Renombra rutas que llevan __DISTRO_ID__ (de dentro hacia fuera)
-    find "$STAGE" -depth -name '*__DISTRO_ID__*' -print0 |
-        while IFS= read -r -d '' p; do
-            mv "$p" "$(dirname "$p")/$(basename "$p" | sed "s/__DISTRO_ID__/${DISTRO_ID}/g")"
-        done
-    subst_tokens "$STAGE"
-    subst_tokens "$ART"
-
-    # Renderiza los SVG a PNG en su sitio
-    local wp="$STAGE/usr/share/wallpapers/$DISTRO_ID/contents/images"
-    local cal="$STAGE/etc/calamares/branding/$DISTRO_ID"
-    local ply="$STAGE/usr/share/plymouth/themes/$DISTRO_ID"
-    mkdir -p "$wp" "$cal" "$ply" "$STAGE/usr/share/pixmaps"
-    rsvg-convert -w 3840 -h 2160 "$ART/wallpaper.svg" -o "$wp/3840x2160.png"
-    rsvg-convert -w 1920 -h 1080 "$ART/wallpaper.svg" -o "$wp/1920x1080.png"
-    rsvg-convert -w 256 "$ART/logo.svg" -o "$STAGE/usr/share/pixmaps/$DISTRO_ID-logo.png"
-    cp "$ART/logo.svg" "$STAGE/usr/share/pixmaps/$DISTRO_ID-logo.svg"
-    rsvg-convert -w 256 "$ART/logo.svg" -o "$cal/logo.png"
-    rsvg-convert -w 384 "$ART/logo.svg" -o "$cal/welcome.png"
-    rsvg-convert -w 128 "$ART/logo.svg" -o "$ply/watermark.png"
-
-    # Los scripts pierden el bit de ejecución al pasar por Windows/git
-    find "$STAGE/usr/local/bin" -type f -exec chmod 0755 {} +
-}
-
-# ── 3. Sistema completo dentro del chroot ────────────────────
+# ── 2. Sistema completo dentro del chroot ────────────────────
 build_chroot() {
     bootstrap
-    stage_overlay
+    log "Preparando branding y configuración"
+    stage_overlay "$ROOT_DIR" "$STAGE" "$ART"
 
     trap umount_chroot EXIT
     mount_chroot
@@ -144,7 +93,7 @@ build_chroot() {
     rm -rf "$CHROOT/tmp/build"
     mkdir -p "$CHROOT/tmp/build"
     cp -r "$ROOT_DIR/config/distro.conf" "$ROOT_DIR/packages" "$ROOT_DIR/keys" \
-        "$ROOT_DIR/scripts/chroot-setup.sh" "$CHROOT/tmp/build/"
+        "$ROOT_DIR/scripts/chroot-setup.sh" "$ROOT_DIR/scripts/overlay-lib.sh" "$CHROOT/tmp/build/"
 
     log "Instalando paquetes (kernel, Mesa, Plasma, apps)"
     in_chroot /tmp/build/chroot-setup.sh install
@@ -159,7 +108,7 @@ build_chroot() {
     trap - EXIT
 }
 
-# ── 4. Imagen ISO (BIOS + UEFI) ──────────────────────────────
+# ── 3. Imagen ISO (BIOS + UEFI) ──────────────────────────────
 build_iso() {
     [[ -d "$CHROOT/boot" ]] || die "no hay sistema construido; ejecuta primero: sudo ./build.sh"
     umount_chroot

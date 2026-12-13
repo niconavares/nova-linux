@@ -7,6 +7,8 @@
 set -Eeuo pipefail
 # shellcheck source=../config/distro.conf
 source /tmp/build/distro.conf
+# shellcheck source=overlay-lib.sh
+source /tmp/build/overlay-lib.sh
 export DEBIAN_FRONTEND=noninteractive
 
 APT=(apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
@@ -112,56 +114,16 @@ phase_configure() {
     ln -sf "/usr/share/zoneinfo/$LIVE_TIMEZONE" /etc/localtime
     echo "$LIVE_TIMEZONE" >/etc/timezone
 
-    log "Identidad del sistema"
-    # Mantenemos ID=ubuntu para que PPAs, Steam y drivers sigan funcionando;
-    # el nombre visible (neofetch, Info del sistema, GRUB) es el nuestro.
-    if ! dpkg-divert --list /usr/lib/os-release | grep -q os-release; then
-        cp /usr/lib/os-release /usr/lib/os-release.ubuntu
-        dpkg-divert --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
-    fi
-    local ubuntu_version
-    ubuntu_version="$(. /usr/lib/os-release.ubuntu && echo "$VERSION_ID")"
-    cat >/usr/lib/os-release <<EOF
-PRETTY_NAME="$DISTRO_NAME $DISTRO_VERSION"
-NAME="$DISTRO_NAME"
-VERSION_ID="$DISTRO_VERSION"
-VERSION="$DISTRO_VERSION (base Ubuntu $ubuntu_version)"
-VERSION_CODENAME=$UBUNTU_CODENAME
-ID=ubuntu
-ID_LIKE=debian
-VARIANT="$DISTRO_NAME"
-VARIANT_ID=$DISTRO_ID
-UBUNTU_CODENAME=$UBUNTU_CODENAME
-LOGO=$DISTRO_ID-logo
-HOME_URL="$HOME_URL"
-EOF
+    log "Identidad del sistema, GRUB y pantalla de arranque"
+    brand_system   # en overlay-lib.sh (compartido con convertir.sh)
     echo "$DISTRO_ID" >/etc/hostname
     printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$DISTRO_ID" >/etc/hosts
-
-    install -d /etc/default/grub.d /etc/X11
-    cat >/etc/default/grub.d/90-"$DISTRO_ID".cfg <<EOF
-GRUB_DISTRIBUTOR="$DISTRO_NAME"
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
-EOF
+    install -d /etc/X11
 
     log "Red con NetworkManager"
     install -d /etc/netplan
     printf 'network:\n  version: 2\n  renderer: NetworkManager\n' >/etc/netplan/01-network-manager-all.yaml
     chmod 600 /etc/netplan/01-network-manager-all.yaml
-
-    log "Pantalla de arranque (Plymouth)"
-    local theme=/usr/share/plymouth/themes/$DISTRO_ID
-    install -d "$theme"
-    local f
-    for f in /usr/share/plymouth/themes/spinner/*; do   # sin pisar nuestro watermark.png
-        [[ -e "$theme/$(basename "$f")" ]] || cp -r "$f" "$theme/"
-    done
-    sed -e "s|themes/spinner|themes/$DISTRO_ID|g" -e "s|^Name=.*|Name=$DISTRO_NAME|" \
-        /usr/share/plymouth/themes/spinner/spinner.plymouth >"$theme/$DISTRO_ID.plymouth"
-    rm -f "$theme/spinner.plymouth"
-    update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
-        "$theme/$DISTRO_ID.plymouth" 200
-    update-alternatives --set default.plymouth "$theme/$DISTRO_ID.plymouth"
 
     log "Sesión live y gestor de inicio"
     cat >/etc/casper.conf <<EOF
