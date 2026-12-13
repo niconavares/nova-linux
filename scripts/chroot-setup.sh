@@ -102,7 +102,7 @@ EOF
     # Asegura que todo Mesa viene del PPA (versión más nueva)
     "${APT[@]}" full-upgrade
     "${APT[@]}" autoremove --purge
-    log "Mesa instalado: $(dpkg-query -W -f='${Version}' libgl1-mesa-dri)"
+    log "Mesa instalado: $(dpkg-query -W -f='${Version}' libgl1-mesa-dri:amd64)"
 }
 
 phase_configure() {
@@ -116,7 +116,8 @@ phase_configure() {
     # Mantenemos ID=ubuntu para que PPAs, Steam y drivers sigan funcionando;
     # el nombre visible (neofetch, Info del sistema, GRUB) es el nuestro.
     if ! dpkg-divert --list /usr/lib/os-release | grep -q os-release; then
-        dpkg-divert --local --rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
+        cp /usr/lib/os-release /usr/lib/os-release.ubuntu
+        dpkg-divert --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
     fi
     local ubuntu_version
     ubuntu_version="$(. /usr/lib/os-release.ubuntu && echo "$VERSION_ID")"
@@ -175,8 +176,17 @@ EOF
     log "Flathub para la tienda de apps"
     flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
 
-    log "Regenerando initramfs (casper + plymouth)"
-    update-initramfs -u -k all
+    log "Generando initramfs (casper + plymouth)"
+    # El kernel XanMod no siempre crea su initrd dentro del chroot: créalo si falta
+    local k
+    for k in /lib/modules/*; do
+        k="$(basename "$k")"
+        if [[ -e /boot/initrd.img-$k ]]; then
+            update-initramfs -u -k "$k"
+        else
+            update-initramfs -c -k "$k"
+        fi
+    done
 
     log "Limpieza"
     "${APT[@]}" clean

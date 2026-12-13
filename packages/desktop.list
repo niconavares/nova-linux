@@ -26,7 +26,8 @@ kwrite
 ark
 gwenview
 okular
-spectacle
+spectacle                    # capturas (en 26.04 puede llamarse kde-spectacle)
+kde-spectacle
 kcalc
 partitionmanager
 
