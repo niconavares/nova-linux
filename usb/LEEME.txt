@@ -1,0 +1,26 @@
+NOVA LINUX - convertir Kubuntu 26.04 en Nova
+=============================================
+
+ANTES: instala Kubuntu 26.04 en el disco KINGSTON SNV2S500G (466 GB).
+       NO elijas el Fanxiang de 1 TB: ahí está Windows.
+
+DESPUÉS, ya dentro de Kubuntu:
+
+  1. Conéctate a internet.
+  2. Mete este USB y ábrelo en Dolphin (aparece como "Ventoy" a la izquierda).
+  3. Entra en la carpeta  nova-linux
+  4. Pulsa F4 (o clic derecho > Abrir terminal aquí).
+  5. Escribe:
+
+         bash instalar.sh
+
+     y pon tu contraseña cuando te la pida.
+
+  6. Responde "s" a la pregunta de confirmación y espera ~10 minutos.
+  7. Reinicia.
+
+IMPORTANTE: el kernel XanMod no está firmado. Si tienes Secure Boot activado,
+desactívalo en la BIOS o no arrancará (el kernel de Ubuntu sigue instalado como
+respaldo en GRUB > Opciones avanzadas).
+
+Si algo falla, haz una foto del error y pásasela a Claude.
