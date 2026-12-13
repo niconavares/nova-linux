@@ -1,0 +1,39 @@
+# Sistema base, arranque live e instalador
+ubuntu-minimal
+ubuntu-standard
+casper
+laptop-detect
+os-prober
+linux-firmware
+amd64-microcode
+intel-microcode
+
+# Cargador de arranque (UEFI completo + módulos BIOS para instalar en equipos antiguos)
+grub-efi-amd64
+grub-pc-bin
+efibootmgr
+
+# Instalador gráfico
+calamares
+cryptsetup
+btrfs-progs
+dosfstools
+mtools
+
+# Red, sonido, energía
+network-manager
+pipewire-audio
+wireplumber
+systemd-zram-generator
+
+# Actualizaciones automáticas (Mesa y kernel siempre al día)
+unattended-upgrades
+
+# Arranque bonito
+plymouth
+plymouth-theme-spinner
+
+# Idioma
+locales
+language-pack-es
+language-pack-kde-es

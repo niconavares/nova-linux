@@ -1,0 +1,43 @@
+# KDE Plasma 6 (Wayland) en versión reducida: nada de la suite completa de Kubuntu
+kde-plasma-desktop
+kdeplasma-addons            # incluye el efecto Cubo
+sddm
+sddm-theme-breeze
+plasma-nm
+plasma-pa
+powerdevil
+bluedevil
+kscreen
+breeze-gtk-theme
+kde-config-gtk-style
+xdg-desktop-portal-kde
+
+# Tienda: Discover con Flathub
+plasma-discover
+plasma-discover-backend-flatpak
+flatpak
+
+# Apps esenciales (solo lo justo, al estilo GNOME)
+firefox                      # del repo de Mozilla, no snap
+dolphin
+konsole
+kwrite
+ark
+gwenview
+okular
+spectacle
+kcalc
+partitionmanager
+
+# Tipografías
+fonts-inter
+fonts-jetbrains-mono
+fonts-noto-color-emoji
+
+# Gráficos AMD: Mesa del PPA + Vulkan + vídeo por hardware
+mesa-vulkan-drivers
+libgl1-mesa-dri
+mesa-va-drivers
+mesa-utils
+vulkan-tools
+gamemode

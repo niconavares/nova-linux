@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar @DISTRO_NAME@
+Comment=Instala @DISTRO_NAME@ en este equipo
+Exec=/usr/local/bin/@DISTRO_ID@-installer
+Icon=/usr/share/pixmaps/@DISTRO_ID@-logo.svg
+Categories=System;
+Terminal=false

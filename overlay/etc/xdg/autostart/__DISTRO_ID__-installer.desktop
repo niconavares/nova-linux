@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar @DISTRO_NAME@
+Exec=sh -c 'grep -qw boot=casper /proc/cmdline && /usr/local/bin/@DISTRO_ID@-installer'
+Icon=/usr/share/pixmaps/@DISTRO_ID@-logo.svg
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

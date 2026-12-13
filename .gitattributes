@@ -1,0 +1,5 @@
+# Los scripts se ejecutan en Linux: siempre saltos de línea LF
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.iso binary

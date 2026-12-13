@@ -1,0 +1,37 @@
+---
+componentName: @DISTRO_ID@
+
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1024px,660px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "@DISTRO_NAME@"
+    shortProductName:    "@DISTRO_NAME@"
+    version:             "@DISTRO_VERSION@"
+    shortVersion:        "@DISTRO_VERSION@"
+    versionedName:       "@DISTRO_NAME@ @DISTRO_VERSION@"
+    shortVersionedName:  "@DISTRO_NAME@ @DISTRO_VERSION@"
+    bootloaderEntryName: "@DISTRO_ID@"
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+style:
+    sidebarBackground:        "#0e0b1c"
+    sidebarText:              "#ffffff"
+    sidebarTextCurrent:       "#ffffff"
+    sidebarBackgroundCurrent: "@ACCENT_HEX@"

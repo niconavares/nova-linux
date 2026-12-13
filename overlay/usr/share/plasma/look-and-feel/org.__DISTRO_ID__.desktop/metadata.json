@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "@DISTRO_NAME@"
+            }
+        ],
+        "Category": "",
+        "Description": "Moderno como KDE, limpio como GNOME",
+        "Id": "org.@DISTRO_ID@.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "@DISTRO_NAME@",
+        "Version": "1.0"
+    }
+}

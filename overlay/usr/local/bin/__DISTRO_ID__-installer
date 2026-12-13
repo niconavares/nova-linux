@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lanza el instalador (solo tiene sentido en la sesión live)
+exec sudo -E calamares "$@"

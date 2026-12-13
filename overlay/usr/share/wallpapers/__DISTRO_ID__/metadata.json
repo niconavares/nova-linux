@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "@DISTRO_NAME@"
+            }
+        ],
+        "Id": "@DISTRO_ID@",
+        "License": "CC-BY-SA-4.0",
+        "Name": "@DISTRO_NAME@"
+    }
+}

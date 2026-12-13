@@ -1,0 +1,22 @@
+[KDE]
+LookAndFeelPackage=org.@DISTRO_ID@.desktop
+widgetStyle=Breeze
+SingleClick=false
+# 1.0 = normal; menos es más rápido. Ágil pero se ven todas las animaciones.
+AnimationDurationFactor=0.85
+
+[General]
+ColorScheme=BreezeDark
+AccentColor=@ACCENT_RGB@
+accentColorFromWallpaper=false
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[WM]
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[Icons]
+Theme=breeze-dark

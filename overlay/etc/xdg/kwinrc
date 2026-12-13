@@ -1,0 +1,55 @@
+# @DISTRO_NAME@ — efectos y comportamiento de ventanas (valores por defecto del sistema)
+
+[Plugins]
+# Cristal: desenfoque y contraste tras paneles, menús y ventanas translúcidas
+blurEnabled=true
+contrastEnabled=true
+translucencyEnabled=true
+# Ventanas con vida
+wobblywindowsEnabled=true
+magiclampEnabled=true
+squashEnabled=false
+scaleEnabled=true
+# Escritorios virtuales
+slideEnabled=true
+cubeEnabled=true
+overviewEnabled=true
+# Detalles
+dimscreenEnabled=true
+shakecursorEnabled=true
+
+[Effect-blur]
+BlurStrength=12
+NoiseStrength=3
+
+[Effect-translucency]
+MoveResize=85
+Menus=95
+DropdownMenus=95
+PopupMenus=95
+
+[Effect-wobblywindows]
+Stiffness=8
+Drag=85
+MoveFactor=10
+
+[Effect-overview]
+# Esquina superior izquierda = vista general, como en GNOME
+BorderActivate=7
+
+# Tecla Super sola = vista general con búsqueda (estilo GNOME)
+[ModifierOnlyShortcuts]
+Meta=org.kde.kglobalaccel,/component/kwin,org.kde.kglobalaccel.Component,invokeShortcut,Overview
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+
+[Desktops]
+Number=4
+Rows=1
+
+[Windows]
+FocusPolicy=ClickToFocus

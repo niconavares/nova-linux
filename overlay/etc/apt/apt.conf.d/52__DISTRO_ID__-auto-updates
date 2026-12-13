@@ -1,0 +1,9 @@
+// @DISTRO_NAME@: Mesa y kernel se actualizan solos cada día,
+// además de las actualizaciones de seguridad de Ubuntu.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+
+Unattended-Upgrade::Origins-Pattern {
+    "origin=@MESA_ORIGIN@";
+    "site=deb.xanmod.org";
+};
